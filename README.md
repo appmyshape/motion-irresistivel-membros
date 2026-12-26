@@ -1,11 +1,12 @@
 # Motion Irresistível — Área de membros
 
 Área de membros estática + funções serverless na Vercel.
-Login por e-mail da compra + código de 6 dígitos. Compra aprovada na
-Cakto libera o e-mail; reembolso/chargeback bloqueia. O administrador
-(`ramonsbomfim@gmail.com`) sempre entra com o código de administrador
-e vê o painel (membros, bloqueio manual, códigos pendentes, adicionar
-motion com prompt + link de vídeo).
+Comprador entra só digitando o e-mail da compra (sem código, sem senha).
+Compra aprovada na Cakto libera o e-mail; reembolso/chargeback bloqueia.
+O administrador (`ramonsbomfim@gmail.com`) entra com o código de
+administrador, para o painel não abrir só com o e-mail público dele, e vê
+o painel (membros, bloqueio manual, adicionar motion com prompt + link
+de vídeo).
 
 ## Variáveis de ambiente na Vercel (Settings → Environment Variables)
 
@@ -15,11 +16,6 @@ motion com prompt + link de vídeo).
 | `ADMIN_ACCESS_CODE` | código que o administrador digita para entrar |
 | `CAKTO_WEBHOOK_SECRET` | segredo do webhook da Cakto |
 | `BLOB_READ_WRITE_TOKEN` | criado automaticamente ao conectar o Vercel Blob (privado) |
-| `RESEND_API_KEY` | (opcional) envio automático do código por e-mail |
-| `EMAIL_FROM` | (opcional) remetente, ex.: `Motion Irresistível <acesso@seudominio.com>` |
-
-Sem `RESEND_API_KEY`/`EMAIL_FROM`, o código é gerado e aparece no
-painel do administrador para repasse manual.
 
 ## Webhook na Cakto
 

@@ -10,9 +10,6 @@ export default async function handler(req, res) {
 
   if (action === "overview") {
     const members = Object.values(state.members).sort((a, b) => (b.lastLoginAt || b.createdAt || "").localeCompare(a.lastLoginAt || a.createdAt || ""));
-    const pendingCodes = Object.entries(state.codes)
-      .filter(([, c]) => c.expiresAt > Date.now())
-      .map(([e, c]) => ({ email: e, code: c.codePlain, expiresAt: new Date(c.expiresAt).toISOString() }));
     return json(res, 200, {
       ok: true,
       counts: {
@@ -20,7 +17,7 @@ export default async function handler(req, res) {
         active: members.filter((m) => m.status === "active").length,
         revoked: members.filter((m) => m.status === "revoked").length,
       },
-      members, pendingCodes,
+      members,
       events: state.events.slice(0, 50),
       customMotions: state.customMotions || [],
     });

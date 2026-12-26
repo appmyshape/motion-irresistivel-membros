@@ -51,31 +51,37 @@
       '<p class="lead" style="margin-top:12px">Motions cinematográficos com foto real, narração em português do Brasil, prompt e código Remotion. Entre com o e-mail que você usou na compra.</p></div>' +
       '<form class="mi-glass" id="f-email"><label for="mi-email">E-mail da compra</label>' +
       '<input id="mi-email" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com">' +
-      '<button type="submit" class="mi-btn">Receber código de acesso</button>' +
+      '<button type="submit" class="mi-btn">Entrar na biblioteca</button>' +
       '<p class="mi-msg" id="msg" role="status"></p></form>' +
       '<form class="mi-glass" id="f-code" hidden><label id="code-label" for="mi-code">Código</label>' +
       '<input id="mi-code" class="mi-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="000000">' +
       '<button type="submit" class="mi-btn">Entrar na biblioteca</button>' +
       '<button type="button" class="mi-btn-ghost" id="back">Usar outro e-mail</button>' +
       '<p class="mi-msg" id="msg2" role="status"></p></form>' +
-      '<p class="mi-hint">Comprou agora? Entre com o e-mail da compra — a liberação é automática após o pagamento aprovado. Código não chegou? Confira o spam.</p></main>';
+      '<p class="mi-hint">Comprou agora? Entre com o mesmo e-mail da compra — a liberação é automática após o pagamento aprovado, sem senha e sem código.</p></main>';
 
     var email = "";
     document.getElementById("f-email").addEventListener("submit", function (e) {
       e.preventDefault();
       email = document.getElementById("mi-email").value.trim().toLowerCase();
       var msg = document.getElementById("msg");
-      if (!email.includes("@")) { msg.className = "mi-msg err"; msg.textContent = "Digite seu e-mail para receber o código de acesso."; return; }
-      msg.className = "mi-msg"; msg.textContent = "Enviando…";
-      api("/api/auth", { action: "requestCode", email: email }).then(function (r) {
-        msg.className = "mi-msg " + (r.ok ? "ok" : "err");
+      if (!email.includes("@")) { msg.className = "mi-msg err"; msg.textContent = "Digite o e-mail que você usou na compra."; return; }
+      msg.className = "mi-msg"; msg.textContent = "Conferindo seu acesso…";
+      api("/api/auth", { action: "login", email: email }).then(function (r) {
+        if (r.ok && r.token) {
+          token = r.token;
+          try { localStorage.setItem(TOKEN_KEY, token); } catch (err) {}
+          boot();
+          return;
+        }
+        msg.className = "mi-msg err";
         msg.textContent = r.message || "";
-        if (r.ok) {
+        if (r.status === "admin_code") {
           document.getElementById("f-email").hidden = true;
           document.getElementById("f-code").hidden = false;
-          document.getElementById("code-label").textContent = "Código para " + email;
+          document.getElementById("code-label").textContent = "Código de administrador";
         }
-      }).catch(function () { msg.className = "mi-msg err"; msg.textContent = "Não consegui enviar o código agora. Tente de novo."; });
+      }).catch(function () { msg.className = "mi-msg err"; msg.textContent = "Não consegui conferir seu acesso agora. Tente de novo."; });
     });
     document.getElementById("back").addEventListener("click", renderLogin);
     document.getElementById("f-code").addEventListener("submit", function (e) {
@@ -89,7 +95,7 @@
           try { localStorage.setItem(TOKEN_KEY, token); } catch (err) {}
           boot();
         } else {
-          msg.className = "mi-msg err"; msg.textContent = r.message || "Código incorreto.";
+          msg.className = "mi-msg err"; msg.textContent = r.message || "Código de administrador incorreto.";
         }
       }).catch(function () { msg.className = "mi-msg err"; msg.textContent = "Não consegui conferir o código agora."; });
     });
@@ -145,12 +151,6 @@
         return '<div class="mi-row"><div class="grow"><div class="email">' + esc(m.email) + '</div><div class="meta">' + esc(meta) + '</div></div>' +
           '<span class="mi-pill ' + (m.status === "active" ? "on" : "off") + '">' + (m.status === "active" ? "com acesso" : "bloqueado") + "</span>" + btn + "</div>";
       }).join("");
-      var codes = d.pendingCodes.length
-        ? "<h3>Códigos de login pendentes</h3><p class='sub'>Se o e-mail automático falhar para alguém, passe o código manualmente:</p>" +
-          d.pendingCodes.map(function (c) {
-            return '<div class="mi-row"><div class="grow"><div class="email">' + esc(c.email) + '</div><div class="meta">vale até ' + fmtDate(c.expiresAt) + '</div></div><span class="mi-code-chip">' + esc(c.code) + "</span></div>";
-          }).join("")
-        : "";
       var events = d.events.map(function (e) {
         return '<div class="mi-row"><div class="grow"><div class="email">' + esc(e.email) + '</div><div class="meta">' + esc(e.event) + " · " + esc(e.result) + " · " + fmtDate(e.createdAt) + "</div></div></div>";
       }).join("");
@@ -172,7 +172,6 @@
         '<button type="submit" class="mi-btn" name="op" value="active">Liberar</button>' +
         '<button type="submit" class="mi-btn" name="op" value="revoked">Bloquear</button></form>' +
         "<h3>Membros</h3>" + (members || '<p class="sub">Nenhum membro ainda. A primeira compra aprovada aparece aqui sozinha.</p>') +
-        codes +
         "<h3>Adicionar motion (prompt + vídeo)</h3>" +
         '<form id="f-motion" class="mi-form" style="flex-direction:column;align-items:stretch">' +
         '<input id="m-title" placeholder="Título do motion" required>' +

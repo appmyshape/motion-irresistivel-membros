@@ -1,5 +1,4 @@
-import crypto from "node:crypto";
-import { json, readBody, loadState, saveState, normEmail, isAdmin, hasAccess, makeToken, readToken, logEvent, sendCodeEmail } from "./_lib.js";
+import { json, readBody, loadState, saveState, normEmail, isAdmin, hasAccess, makeToken, readToken, logEvent } from "./_lib.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { ok: false, message: "Método não permitido." });
@@ -7,65 +6,43 @@ export default async function handler(req, res) {
   const action = body.action;
   const state = await loadState();
 
-  if (action === "requestCode") {
+  // Comprador: entra só com o e-mail da compra, sem código.
+  // Administrador: o e-mail dele é público, então o painel continua
+  // protegido pelo código de administrador (ADMIN_ACCESS_CODE).
+  if (action === "login") {
     const email = normEmail(body.email);
-    if (!email.includes("@")) return json(res, 400, { ok: false, message: "Digite seu e-mail para receber o código de acesso." });
+    if (!email.includes("@")) return json(res, 400, { ok: false, message: "Digite o e-mail que você usou na compra." });
+    if (isAdmin(email)) {
+      return json(res, 200, { ok: false, status: "admin_code", message: "Administrador: digite seu código para abrir o painel." });
+    }
     if (!hasAccess(state, email)) {
       return json(res, 200, { ok: false, status: "no_access", message: "Não achei compra liberada com esse e-mail. Confira se é o mesmo e-mail da compra." });
     }
-    if (isAdmin(email)) {
-      return json(res, 200, { ok: true, status: "sent", message: "Administrador: digite seu código de administrador para entrar." });
-    }
-    const code = String(crypto.randomInt(100000, 1000000));
-    state.codes[email] = {
-      codeHash: crypto.createHash("sha256").update(code).digest("hex"),
-      codePlain: code,
-      attempts: 0,
-      expiresAt: Date.now() + 15 * 60 * 1000,
-    };
+    const m = state.members[email];
+    m.lastLoginAt = new Date().toISOString();
+    logEvent(state, email, "LOGIN", "entrou na biblioteca (só e-mail)");
     await saveState(state);
-    const sent = await sendCodeEmail(email, code);
-    return json(res, 200, {
-      ok: true, status: "sent",
-      message: sent
-        ? "Código enviado para seu e-mail. Confira também o spam."
-        : "Código gerado. Se o e-mail não chegar, peça o código ao administrador (ele aparece no painel dele).",
-    });
+    return json(res, 200, { ok: true, token: makeToken(email), role: "member" });
   }
 
   if (action === "verifyCode") {
     const email = normEmail(body.email);
     const code = String(body.code || "").trim();
-    if (!hasAccess(state, email)) {
-      return json(res, 200, { ok: false, message: "Esse e-mail não tem acesso liberado no momento." });
+    if (!isAdmin(email)) {
+      return json(res, 200, { ok: false, message: "Comprador entra só com o e-mail da compra, sem código." });
     }
-    if (isAdmin(email)) {
-      const adminCode = process.env.ADMIN_ACCESS_CODE || "";
-      if (!adminCode || code !== adminCode) {
-        return json(res, 200, { ok: false, message: "Código de administrador incorreto." });
-      }
-    } else {
-      const rec = state.codes[email];
-      if (!rec || rec.expiresAt < Date.now()) {
-        return json(res, 200, { ok: false, message: "Código expirado. Peça um novo código." });
-      }
-      rec.attempts += 1;
-      const hash = crypto.createHash("sha256").update(code).digest("hex");
-      if (hash !== rec.codeHash || rec.attempts > 5) {
-        await saveState(state);
-        return json(res, 200, { ok: false, message: "Código incorreto. Confira o e-mail e tente de novo." });
-      }
-      delete state.codes[email];
+    const adminCode = process.env.ADMIN_ACCESS_CODE || "";
+    if (!adminCode || code !== adminCode) {
+      return json(res, 200, { ok: false, message: "Código de administrador incorreto." });
     }
     const m = state.members[email] || (state.members[email] = {
-      email, role: isAdmin(email) ? "admin" : "member",
-      status: "active", source: isAdmin(email) ? "admin" : "cakto",
+      email, role: "admin", status: "active", source: "admin",
       createdAt: new Date().toISOString(),
     });
     m.lastLoginAt = new Date().toISOString();
-    logEvent(state, email, "LOGIN", "entrou na biblioteca");
+    logEvent(state, email, "LOGIN", "administrador entrou");
     await saveState(state);
-    return json(res, 200, { ok: true, token: makeToken(email), role: isAdmin(email) ? "admin" : "member" });
+    return json(res, 200, { ok: true, token: makeToken(email), role: "admin" });
   }
 
   if (action === "check") {

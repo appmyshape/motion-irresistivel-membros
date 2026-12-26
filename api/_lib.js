@@ -85,18 +85,3 @@ export function logEvent(state, email, event, result, transactionId) {
   state.events = state.events.slice(0, 200);
 }
 
-export async function sendCodeEmail(email, code) {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
-  if (!key || !from) return false;
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-    body: JSON.stringify({
-      from, to: [email],
-      subject: "Seu código de acesso — Motion Irresistível",
-      text: `Seu código de acesso à área de membros do Motion Irresistível é ${code}. Ele vale por 15 minutos.`,
-    }),
-  });
-  return r.ok;
-}
