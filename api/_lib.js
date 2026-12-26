@@ -24,7 +24,7 @@ const emptyState = () => ({ members: {}, codes: {}, events: [], customMotions: [
 
 export async function loadState() {
   try {
-    const r = await get(STATE_PATH, { access: "private" });
+    const r = await get(STATE_PATH, { access: "private", useCache: false });
     if (!r || !r.stream) return emptyState();
     const text = await new Response(r.stream).text();
     return { ...emptyState(), ...JSON.parse(text) };
