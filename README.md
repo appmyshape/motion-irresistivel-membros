@@ -45,3 +45,5 @@ repositório. O login controla a entrada pela página, não esconde o
 conteúdo de quem baixar os arquivos direto do GitHub. Para trava
 total, migrar o conteúdo para armazenamento privado servido só após
 login.
+
+Deploy de produção com variáveis e Blob conectados.
